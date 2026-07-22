@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>YouTube Caption DOM Fixture</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        color: white;
+        background: #181818;
+        font-family: Arial, sans-serif;
+      }
+      .html5-video-player {
+        position: relative;
+        width: min(960px, 92vw);
+        aspect-ratio: 16 / 9;
+        overflow: hidden;
+        background: linear-gradient(135deg, #1b2735, #090a0f);
+      }
+      .ytp-caption-window-container {
+        position: absolute;
+        left: 10%;
+        right: 10%;
+        bottom: 5%;
+        text-align: center;
+      }
+      .ytp-caption-segment {
+        padding: 3px 6px;
+        background: rgba(0, 0, 0, 0.75);
+      }
+      #translator-probe-button {
+        position: fixed;
+        top: 16px;
+        left: 16px;
+        z-index: 2147483647;
+        padding: 10px 14px;
+      }
+      #translator-probe-status {
+        position: fixed;
+        top: 62px;
+        left: 16px;
+        z-index: 2147483647;
+        max-width: min(720px, calc(100vw - 32px));
+        padding: 8px 10px;
+        color: #111;
+        background: #fff;
+        white-space: pre-wrap;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="player" class="html5-video-player" data-probe-player>
+      <div class="ytp-caption-window-container">
+        <span class="caption-visual-line">
+          <span class="ytp-caption-segment">Hello from the initial caption.</span>
+        </span>
+      </div>
+    </main>
+    <button id="translator-probe-button" type="button">Start translation probe</button>
+    <output id="translator-probe-status" aria-live="polite"></output>
+    <script>
+      globalThis.translationProbeState = {
+        availability: "unchecked",
+        output: "",
+        progress: null,
+        status: "idle"
+      };
+
+      const statusOutput = document.querySelector("#translator-probe-status");
+
+      function renderTranslationProbeState() {
+        statusOutput.textContent = JSON.stringify(globalThis.translationProbeState);
+      }
+
+      renderTranslationProbeState();
+
+      (async () => {
+        const state = globalThis.translationProbeState;
+        if (typeof Translator === "undefined") {
+          state.availability = "unsupported";
+          renderTranslationProbeState();
+          return;
+        }
+        try {
+          state.availability = await Translator.availability({
+            sourceLanguage: "en",
+            targetLanguage: "zh"
+          });
+        } catch (error) {
+          state.availability = "error";
+          state.error = String(error);
+        }
+        renderTranslationProbeState();
+      })();
+
+      document.querySelector("#translator-probe-button").addEventListener("click", async () => {
+        const state = globalThis.translationProbeState;
+        if (state.status !== "idle") return;
+        if (typeof Translator === "undefined") {
+          state.status = "unsupported";
+          renderTranslationProbeState();
+          return;
+        }
+
+        let session = null;
+        try {
+          state.status = "creating";
+          renderTranslationProbeState();
+          const sessionPromise = Translator.create({
+            sourceLanguage: "en",
+            targetLanguage: "zh",
+            monitor(monitor) {
+              monitor.addEventListener("downloadprogress", (event) => {
+                state.progress = event.total ? event.loaded / event.total : null;
+                renderTranslationProbeState();
+              });
+            }
+          });
+          session = await sessionPromise;
+          state.status = "translating";
+          renderTranslationProbeState();
+          state.output = await session.translate("Hello, world.");
+          state.status = "done";
+          renderTranslationProbeState();
+        } catch (error) {
+          state.error = String(error);
+          state.status = "error";
+          renderTranslationProbeState();
+        } finally {
+          session?.destroy?.();
+        }
+      });
+    </script>
+  </body>
+</html>

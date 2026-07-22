@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "Bilingual Subtitle Technical Probe",
+  "version": "0.0.1",
+  "description": "Validates YouTube caption observation and overlay mounting.",
+  "permissions": [
+    "storage"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.youtube.com/*",
+        "http://127.0.0.1/*"
+      ],
+      "js": [
+        "caption-core.js",
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

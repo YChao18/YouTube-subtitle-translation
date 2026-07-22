@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>双语字幕助手</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main class="app">
+      <header class="hero">
+        <div class="brand-lockup">
+          <span class="brand-mark" aria-hidden="true">CC</span>
+          <div>
+            <p class="eyebrow">LOCAL BILINGUAL CAPTIONS</p>
+            <h1>双语字幕助手</h1>
+          </div>
+        </div>
+        <div class="power-control">
+          <span class="power-label" aria-hidden="true">ON</span>
+          <label class="switch" aria-label="启用双语字幕">
+            <input id="enabled" type="checkbox" />
+            <span></span>
+          </label>
+        </div>
+      </header>
+
+      <section class="status-card" aria-live="polite">
+        <span id="status-dot" class="status-dot"></span>
+        <div class="status-copy">
+          <strong id="status-title">正在连接当前页面…</strong>
+          <p id="status-description">请稍候</p>
+        </div>
+        <span class="status-code" aria-hidden="true">IDLE / 00</span>
+      </section>
+
+      <section class="panel" data-section="01 / LANGUAGE">
+        <div class="panel-heading">
+          <h2>翻译语言</h2>
+          <span aria-hidden="true">01 / LANGUAGE</span>
+        </div>
+        <div class="language-grid">
+          <label>
+            <span>原字幕</span>
+            <select id="sourceLanguage"></select>
+          </label>
+          <span class="arrow" aria-hidden="true">→</span>
+          <label>
+            <span>翻译为</span>
+            <select id="targetLanguage"></select>
+          </label>
+        </div>
+        <button id="show-setup" class="primary-button" type="button">在播放器中检查并启用本地翻译</button>
+        <p class="hint">首次使用某个语言组合时，需要在播放器内点击下载模型。</p>
+      </section>
+
+      <section class="panel" data-section="02 / DISPLAY">
+        <div class="panel-heading">
+          <h2>字幕显示</h2>
+          <span aria-hidden="true">02 / DISPLAY</span>
+        </div>
+        <label class="field">
+          <span>显示模式</span>
+          <select id="displayMode">
+            <option value="bilingual">原文 + 翻译</option>
+            <option value="translated">仅翻译</option>
+            <option value="original">仅原文</option>
+          </select>
+        </label>
+        <div class="check-grid">
+          <label class="check-row">
+            <input id="translationFirst" type="checkbox" />
+            <span>翻译显示在原文上方</span>
+          </label>
+          <label class="check-row">
+            <input id="hideNativeCaptions" type="checkbox" />
+            <span>隐藏 YouTube 原生字幕</span>
+          </label>
+        </div>
+      </section>
+
+      <section class="panel" data-section="03 / APPEARANCE">
+        <div class="panel-heading">
+          <h2>外观</h2>
+          <span aria-hidden="true">03 / APPEARANCE</span>
+        </div>
+        <div class="color-grid">
+          <label><span>原文颜色</span><input id="originalColor" type="color" /></label>
+          <label><span>翻译颜色</span><input id="translationColor" type="color" /></label>
+          <label><span>背景颜色</span><input id="backgroundColor" type="color" /></label>
+        </div>
+
+        <label class="range-field">
+          <span>原文字号 <output id="originalFontSize-output"></output></span>
+          <input id="originalFontSize" type="range" min="18" max="48" step="1" />
+        </label>
+        <label class="range-field">
+          <span>翻译字号 <output id="translationFontSize-output"></output></span>
+          <input id="translationFontSize" type="range" min="18" max="48" step="1" />
+        </label>
+        <label class="range-field">
+          <span>背景透明度 <output id="backgroundOpacity-output"></output></span>
+          <input id="backgroundOpacity" type="range" min="0" max="0.95" step="0.05" />
+        </label>
+        <label class="range-field">
+          <span>字幕最大宽度 <output id="maxWidth-output"></output></span>
+          <input id="maxWidth" type="range" min="50" max="98" step="1" />
+        </label>
+        <p class="position-hint">在播放器中按住字幕即可拖到合适位置，松开后自动保存。</p>
+        <label class="field compact">
+          <span>字重</span>
+          <select id="fontWeight">
+            <option value="400">常规</option>
+            <option value="500">中等</option>
+            <option value="600">半粗</option>
+            <option value="700">粗体</option>
+          </select>
+        </label>
+      </section>
+
+      <section class="panel" data-section="04 / HISTORY">
+        <div class="panel-heading">
+          <h2>历史字幕</h2>
+          <span aria-hidden="true">04 / HISTORY</span>
+        </div>
+        <label class="check-row history-panel-toggle">
+          <input id="historyPanelEnabled" type="checkbox" />
+          <span>
+            <strong>打开历史字幕面板</strong>
+            <small>保留当前视频已经播放过的原文与译文</small>
+          </span>
+        </label>
+
+        <div class="color-grid history-color-grid">
+          <label><span>历史原文颜色</span><input id="historyOriginalColor" type="color" /></label>
+          <label><span>历史译文颜色</span><input id="historyTranslationColor" type="color" /></label>
+        </div>
+        <label class="range-field">
+          <span>历史原文字号 <output id="historyOriginalFontSize-output"></output></span>
+          <input id="historyOriginalFontSize" type="range" min="12" max="32" step="1" />
+        </label>
+        <label class="range-field">
+          <span>历史译文字号 <output id="historyTranslationFontSize-output"></output></span>
+          <input id="historyTranslationFontSize" type="range" min="12" max="32" step="1" />
+        </label>
+        <label class="range-field">
+          <span>面板背景透明度 <output id="historyBackgroundOpacity-output"></output></span>
+          <input id="historyBackgroundOpacity" type="range" min="0" max="0.95" step="0.05" />
+        </label>
+        <label class="range-field">
+          <span>文字行间距 <output id="historyLineSpacing-output"></output></span>
+          <input id="historyLineSpacing" type="range" min="0" max="20" step="1" />
+        </label>
+        <label class="range-field">
+          <span>面板宽度 <output id="historyPanelWidth-output"></output></span>
+          <input id="historyPanelWidth" type="range" min="20" max="80" step="1" />
+        </label>
+        <label class="range-field">
+          <span>面板高度 <output id="historyPanelHeight-output"></output></span>
+          <input id="historyPanelHeight" type="range" min="30" max="100" step="1" />
+        </label>
+        <p class="position-hint">面板默认与视频等高；拖动标题栏调整位置，拖动右下角调整大小，松开后自动保存。</p>
+      </section>
+
+      <footer>
+        <span>快捷键：<kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd></span>
+        <button id="reset" class="text-button" type="button">恢复默认</button>
+      </footer>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

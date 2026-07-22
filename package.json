@@ -1,0 +1,40 @@
+{
+  "name": "bilingual-subtitle-extension",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A local-first bilingual subtitle extension for YouTube on Chrome and Edge.",
+  "type": "module",
+  "scripts": {
+    "postinstall": "wxt prepare",
+    "dev": "wxt",
+    "dev:edge": "wxt -b edge",
+    "build": "npm run build:chrome && npm run build:edge",
+    "build:chrome": "wxt build -b chrome",
+    "build:edge": "wxt build -b edge",
+    "zip": "npm run zip:chrome && npm run zip:edge",
+    "zip:chrome": "wxt zip -b chrome",
+    "zip:edge": "wxt zip -b edge",
+    "typecheck": "wxt prepare && tsc --noEmit",
+    "test": "npm run test:unit && npm run test:probe",
+    "test:unit": "vitest run",
+    "test:probe": "node --test tests/*.test.mjs",
+    "check": "npm run typecheck && npm test && npm run build",
+    "probe:chrome": "node scripts/run-browser-probe.mjs chrome",
+    "probe:edge": "node scripts/run-browser-probe.mjs edge",
+    "probe:edge:translation": "node scripts/run-browser-probe.mjs edge --translate",
+    "probe:browsers": "node scripts/run-browser-probe.mjs all",
+    "smoke:chrome": "node scripts/run-mvp-smoke.mjs chrome",
+    "smoke:edge": "node scripts/run-mvp-smoke.mjs edge",
+    "smoke:browsers": "node scripts/run-mvp-smoke.mjs all",
+    "smoke:youtube": "node scripts/run-mvp-smoke.mjs chrome --live"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "@types/chrome": "0.2.2",
+    "typescript": "7.0.2",
+    "vitest": "4.1.10",
+    "wxt": "0.20.27"
+  }
+}
