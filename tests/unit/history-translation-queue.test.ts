@@ -64,4 +64,47 @@ describe("HistoryTranslationQueue", () => {
 
     await vi.waitFor(() => expect(results).toEqual([2]));
   });
+
+  it("replaces an in-flight translation when the same history entry is revised", async () => {
+    const results: Array<[number, string, string]> = [];
+    const translate = vi.fn(
+      (text: string, signal: AbortSignal) =>
+        new Promise<string>((resolve, reject) => {
+          if (text === "new complete cue") {
+            resolve("新译文");
+            return;
+          }
+          signal.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
+        }),
+    );
+    const queue = new HistoryTranslationQueue({
+      translate,
+      onResult: (id, source, translated) => results.push([id, source, translated]),
+      onError: () => undefined,
+    });
+
+    queue.submit(1, "old partial cue");
+    await vi.waitFor(() => expect(translate).toHaveBeenCalledTimes(1));
+    queue.discard(1);
+    queue.submit(1, "new complete cue");
+
+    await vi.waitFor(() => expect(results).toEqual([[1, "new complete cue", "新译文"]]));
+  });
+
+  it("suppresses a cached callback after its history entry is discarded", async () => {
+    const results: number[] = [];
+    const queue = new HistoryTranslationQueue({
+      translate: async (text) => `译:${text}`,
+      onResult: (id) => results.push(id),
+      onError: () => undefined,
+    });
+
+    queue.submit(1, "cached");
+    await vi.waitFor(() => expect(results).toEqual([1]));
+    queue.submit(2, "cached");
+    queue.discard(2);
+    await Promise.resolve();
+
+    expect(results).toEqual([1]);
+  });
 });

@@ -9,7 +9,7 @@ import { saveSettings } from "../shared/storage";
 import { BrowserTranslator, type TranslatorSnapshot } from "./browser-translator";
 import { HistoryTranslationQueue } from "./history-translation-queue";
 import { SubtitleOverlay } from "./subtitle-overlay";
-import { SubtitleHistory } from "./subtitle-history";
+import { isCaptionContinuation, SubtitleHistory } from "./subtitle-history";
 import { TranslationQueue } from "./translation-queue";
 import { YouTubeCaptionAdapter } from "./youtube-caption-adapter";
 
@@ -67,10 +67,12 @@ export class SubtitleController {
     });
     this.historyTranslationQueue = new HistoryTranslationQueue({
       translate: (text, signal) => this.translator.translate(text, signal),
-      onResult: (id, _sourceText, translatedText) => {
+      onResult: (id, sourceText, translatedText) => {
+        if (this.history.get(id)?.sourceText !== sourceText) return;
         this.completeHistoryTranslation(id, translatedText);
       },
-      onError: (id, _sourceText, error) => {
+      onError: (id, sourceText, error) => {
+        if (this.history.get(id)?.sourceText !== sourceText) return;
         this.failHistoryTranslation(id, error.message);
       },
     });
@@ -181,17 +183,27 @@ export class SubtitleController {
   private handleCue(text: string): void {
     const previousHistoryId = this.currentHistoryId;
     this.latestCue = text;
-    this.currentHistoryId = null;
 
     if (!this.settings.enabled) {
+      this.currentHistoryId = null;
       this.overlay.setCurrentHistoryEntry(null);
       return;
     }
 
-    if (text) this.appendHistoryEntry(text);
-    else this.overlay.setCurrentHistoryEntry(null);
+    const updatedCurrentEntry =
+      text && previousHistoryId !== null
+        ? this.updateCurrentHistoryEntry(previousHistoryId, text)
+        : false;
+    if (!updatedCurrentEntry) {
+      this.currentHistoryId = null;
+      if (text) this.appendHistoryEntry(text);
+      else this.overlay.setCurrentHistoryEntry(null);
+    }
+
     this.renderLatestCue();
-    if (previousHistoryId !== null) this.queueHistoryEntry(previousHistoryId);
+    if (!updatedCurrentEntry && previousHistoryId !== null) {
+      this.queueHistoryEntry(previousHistoryId);
+    }
   }
 
   private renderLatestCue(): void {
@@ -242,6 +254,19 @@ export class SubtitleController {
     for (const removedId of result.removedIds) this.historyTranslationQueue.discard(removedId);
     this.currentHistoryId = result.entry.id;
     this.overlay.addHistoryEntry(result.entry, result.removedIds);
+  }
+
+  private updateCurrentHistoryEntry(id: number, sourceText: string): boolean {
+    const currentEntry = this.history.get(id);
+    if (!currentEntry || !isCaptionContinuation(currentEntry.sourceText, sourceText)) return false;
+
+    this.historyTranslationQueue.discard(id);
+    const updatedEntry = this.history.updateSource(id, sourceText);
+    if (!updatedEntry) return false;
+    this.currentHistoryId = id;
+    this.overlay.updateHistoryEntry(updatedEntry);
+    this.overlay.setCurrentHistoryEntry(id);
+    return true;
   }
 
   private completeCurrentHistoryTranslation(translatedText: string): void {

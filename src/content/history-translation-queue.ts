@@ -19,7 +19,7 @@ export class HistoryTranslationQueue {
   private readonly pending: HistoryTranslationTask[] = [];
   private readonly pendingKeys = new Set<string>();
   private controller: AbortController | undefined;
-  private activeKey: string | undefined;
+  private activeTask: HistoryTranslationTask | undefined;
   private generation = 0;
   private running = false;
 
@@ -30,14 +30,14 @@ export class HistoryTranslationQueue {
   submit(id: number, rawSourceText: string): void {
     const sourceText = normalizeCaptionText(rawSourceText);
     const generation = this.generation;
-    const key = this.taskKey(id, generation);
+    const key = this.taskKey(id, sourceText, generation);
     if (!sourceText || this.pendingKeys.has(key)) return;
 
     const cached = this.cache.get(sourceText);
     if (cached !== undefined) {
       this.pendingKeys.add(key);
       queueMicrotask(() => {
-        this.pendingKeys.delete(key);
+        if (!this.pendingKeys.delete(key)) return;
         if (generation === this.generation) this.options.onResult(id, sourceText, cached);
       });
       return;
@@ -54,18 +54,24 @@ export class HistoryTranslationQueue {
     this.pendingKeys.clear();
     this.controller?.abort();
     this.controller = undefined;
-    this.activeKey = undefined;
+    this.activeTask = undefined;
     if (clearCache) this.cache.clear();
   }
 
   discard(id: number): void {
-    const key = this.taskKey(id, this.generation);
     for (let index = this.pending.length - 1; index >= 0; index -= 1) {
       const task = this.pending[index];
-      if (this.taskKey(task.id, task.generation) === key) this.pending.splice(index, 1);
+      if (task.id !== id || task.generation !== this.generation) continue;
+      this.pendingKeys.delete(this.taskKey(task.id, task.sourceText, task.generation));
+      this.pending.splice(index, 1);
     }
-    this.pendingKeys.delete(key);
-    if (this.activeKey === key) this.controller?.abort();
+    const prefix = this.taskPrefix(id, this.generation);
+    for (const key of this.pendingKeys) {
+      if (key.startsWith(prefix)) this.pendingKeys.delete(key);
+    }
+    if (this.activeTask?.id === id && this.activeTask.generation === this.generation) {
+      this.controller?.abort();
+    }
   }
 
   private async drain(): Promise<void> {
@@ -75,7 +81,7 @@ export class HistoryTranslationQueue {
     try {
       while (this.pending.length > 0) {
         const task = this.pending.shift()!;
-        const key = this.taskKey(task.id, task.generation);
+        const key = this.taskKey(task.id, task.sourceText, task.generation);
         if (task.generation !== this.generation) {
           this.pendingKeys.delete(key);
           continue;
@@ -83,7 +89,7 @@ export class HistoryTranslationQueue {
 
         const controller = new AbortController();
         this.controller = controller;
-        this.activeKey = key;
+        this.activeTask = task;
         try {
           const translatedText = normalizeCaptionText(
             await this.options.translate(task.sourceText, controller.signal),
@@ -99,7 +105,7 @@ export class HistoryTranslationQueue {
           }
         } finally {
           if (this.controller === controller) this.controller = undefined;
-          if (this.activeKey === key) this.activeKey = undefined;
+          if (this.activeTask === task) this.activeTask = undefined;
           this.pendingKeys.delete(key);
         }
       }
@@ -109,7 +115,11 @@ export class HistoryTranslationQueue {
     }
   }
 
-  private taskKey(id: number, generation: number): string {
-    return `${generation}:${id}`;
+  private taskPrefix(id: number, generation: number): string {
+    return `${generation}:${id}:`;
+  }
+
+  private taskKey(id: number, sourceText: string, generation: number): string {
+    return `${this.taskPrefix(id, generation)}${sourceText}`;
   }
 }
